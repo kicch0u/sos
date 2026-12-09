@@ -202,10 +202,8 @@ class Sunbeam(Plugin, UbuntuPlugin):
         self.do_cmd_private_sub('juju controllers')
         self.do_cmd_private_sub('juju controller-config')
 
-        password_regex = r"""
-            (?ix)(\bpassword['\"]?\s*:\s*)
-            (['\"]?)([^'\"\n]+)(\2)
-            """
+        password_regex = (r"(?i)(\bpassword['\"]?\s*:\s*)"
+                          r"(['\"]?)([^'\"\n]+)(\2)")
         password_mask = r"\1\2******\4"
 
         self.do_cmd_output_sub('sunbeam deployment show',
