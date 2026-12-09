@@ -35,6 +35,10 @@ class Sunbeam(Plugin, UbuntuPlugin):
 
         self.add_service_status('snap.openstack.*')
 
+        self.add_journal(units='snap.openstack.*')
+
+        self.add_cmd_output('snap get openstack -d')
+
         self.add_copy_spec([
             f'{self.common_dir}/hooks.log',
             f'{self.common_dir}/state/daemon.yaml',
@@ -59,6 +63,8 @@ class Sunbeam(Plugin, UbuntuPlugin):
             self.add_cmd_output([
                 'sunbeam cluster list',
                 'sunbeam cluster list --format yaml',
+                'sunbeam plans list',
+                'sunbeam storage list',
                 'sunbeam manifest list',
                 'sunbeam deployment list',
             ], snap_cmd=True, runas=sunbeam_user)
@@ -89,6 +95,27 @@ class Sunbeam(Plugin, UbuntuPlugin):
                         f'sunbeam deployment show {deployment["name"]} '
                         '--format yaml',
                     ], snap_cmd=True, runas=sunbeam_user)
+
+            storage_raw = self.collect_cmd_output(
+                'sunbeam storage list',
+                runas=sunbeam_user
+            )
+
+            if storage_raw['status'] == 0:
+                # backends are listed one per row in a table, with the
+                # backend name in the first column
+                for row in storage_raw['output'].splitlines():
+                    if not row.startswith(('│', '|')):
+                        continue
+                    columns = row.replace('│', '|').split('|')
+                    if len(columns) < 2:
+                        continue
+                    backend = columns[1].strip()
+                    if backend and backend != 'Name':
+                        self.add_cmd_output(
+                            f'sunbeam storage show {backend}',
+                            snap_cmd=True, runas=sunbeam_user
+                        )
 
             sb_snap_homedir = f'{user_pwd.pw_dir}/snap/openstack/common'
 
@@ -163,6 +190,7 @@ class Sunbeam(Plugin, UbuntuPlugin):
                             f'juju status -m {model_name} --format json',
                             f'juju model-config -m {model_name}',
                             f'juju model-config -m {model_name} --format json',
+                            f'juju debug-log -m {model_name} --limit 10000',
                         ], runas=user, snap_cmd=True)
 
     def postproc(self):
@@ -186,6 +214,14 @@ class Sunbeam(Plugin, UbuntuPlugin):
                                password_regex, password_mask)
         self.do_cmd_private_sub('sunbeam deployment show')
         self.do_cmd_private_sub('sunbeam manifest show')
+
+        # the snap configuration is a json document and may hold sensitive
+        # values such as passwords or tokens
+        self.do_cmd_output_sub(
+            'snap get openstack -d',
+            r'("[^"]*(password|secret|token|key)[^"]*":\s*")[^"]*(")',
+            r'\1******\3'
+        )
 
 
 # vim: et ts=4 sw=4

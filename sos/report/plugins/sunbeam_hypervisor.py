@@ -38,6 +38,12 @@ class SunbeamHypervisor(Plugin, UbuntuPlugin):
 
     def setup(self):
 
+        self.add_service_status('snap.openstack-hypervisor.*')
+
+        self.add_journal(units='snap.openstack-hypervisor.*')
+
+        self.add_cmd_output('snap get openstack-hypervisor -d')
+
         self.add_copy_spec([
             f'{self.common_dir}/*.log',
             f'{self.common_dir}/log/**/*.log',
@@ -56,6 +62,20 @@ class SunbeamHypervisor(Plugin, UbuntuPlugin):
         ])
 
     def postproc(self):
+
+        # the snap configuration is a json document and holds credentials,
+        # secrets and private key material
+        self.do_cmd_output_sub(
+            'snap get openstack-hypervisor -d',
+            r'("[^"]*(password|secret|token|key|cert)[^"]*":\s*")[^"]*(")',
+            r'\1******\3'
+        )
+        # mask credentials embedded in urls, e.g. rabbitmq.url
+        self.do_cmd_output_sub(
+            'snap get openstack-hypervisor -d',
+            r'(://[^:"/]*:)[^@"]*(@)',
+            r'\1******\2'
+        )
 
         # libvirt confs
         match_exp = r"(\s*passwd=\s*')([^']*)('.*)"
