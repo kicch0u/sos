@@ -1241,7 +1241,7 @@ class Plugin():
                     continue
                 if called['binary'] == 'yes':
                     self._log_warn("Cannot apply regex substitution to binary"
-                                   f" output: '{called['exe']}'")
+                                   f" output: '{called['cmd']}'")
                     continue
                 if fnmatch.fnmatch(called['cmd'], globstr):
                     path = os.path.join(self.commons['cmddir'], called['file'])
@@ -1254,7 +1254,7 @@ class Plugin():
 
         except Exception as e:
             self._log_error(
-                f"regex substitution failed for '{called['exe']}'"
+                f"regex substitution failed for '{called['cmd']}'"
                 f" with: '{e}'"
             )
             replacements = None
